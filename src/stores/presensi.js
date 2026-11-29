@@ -81,5 +81,15 @@ export const usePresensiStore = defineStore('presensi', {
       // tanggal mundur (sampai 2 hari) tetap diurutkan benar: terbaru dulu
       this.riwayatSaya.sort((a, b) => (a.tanggalKey < b.tanggalKey ? 1 : a.tanggalKey > b.tanggalKey ? -1 : 0))
     },
+
+    // Hapus satu presensi milik sendiri; server juga menghapus fotonya. Melempar ApiError kalau ditolak.
+    async hapusPresensi(id) {
+      await api(`/api/tentor/presensi/${id}`, { method: 'DELETE' })
+      const baris = this.riwayatSaya.find((p) => p.id === id)
+      this.riwayatSaya = this.riwayatSaya.filter((p) => p.id !== id)
+      // jumlah presensi siswa dikurangi, supaya siswa tanpa presensi bisa dihapus lagi dari Les Siswa
+      const siswa = baris ? this.daftarSiswa.find((s) => s.id === baris.lesId) : null
+      if (siswa && siswa.jumlahPresensi > 0) siswa.jumlahPresensi -= 1
+    },
   },
 })

@@ -23,6 +23,16 @@ Kategori yang dipakai pada setiap rilis: **Ditambahkan**, **Diubah**, **Diperbai
 
 ## [Belum dirilis]
 
+## [7.8] — 2026-11-29
+
+Rilis bersama backend `7.8`: tombol Hapus pada Riwayat Presensi tentor, dan perbaikan unduhan PNG Absen Kehadiran.
+
+### Ditambahkan
+- Tombol **Hapus** di setiap baris Riwayat Presensi (kolom Aksi), supaya tentor bisa menghapus presensi yang salah lalu membuatnya ulang. Sebelum dihapus muncul jendela konfirmasi, dan foto presensi ikut terhapus dari penyimpanan. Kolom Aksi hanya tampil di layar dan tidak ikut terunduh ke PNG
+
+### Diperbaiki
+- Tombol Download PNG kini selalu menghasilkan gambar Absen Kehadiran yang utuh dan rapi di mobile, tablet, desktop, dan large desktop. Sebelumnya hasilnya mengikuti lebar layar sehingga di HP portrait kolom di sisi kanan terpotong, dan ukuran hurufnya tidak seragam
+
 ## [7.7] — 2026-11-26
 
 Rilis frontend saja (backend tetap `7.6`): penyempurnaan tombol asisten AI tentor dan halaman Tentang Sistem.

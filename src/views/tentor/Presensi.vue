@@ -202,11 +202,12 @@
                 <th>Hari, Tanggal</th>
                 <th>Materi</th>
                 <th class="col-kehadiran">Kehadiran</th>
+                <th class="col-aksi">Aksi</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="riwayat.length === 0">
-                <td colspan="4" class="empty-row">
+                <td colspan="5" class="empty-row">
                   {{ siswaTerpilih ? 'Belum ada presensi yang dilakukan' : 'Pilih siswa untuk melihat riwayat presensi' }}
                 </td>
               </tr>
@@ -216,6 +217,53 @@
                 <td class="col-materi">{{ item.materi }}</td>
                 <td class="col-kehadiran">
                   <span v-if="item.kehadiran" class="check-yes"><Check :size="16" :stroke-width="3" color="#16a34a" /></span>
+                </td>
+                <td class="col-aksi">
+                  <button
+                    type="button"
+                    class="baris-hapus"
+                    :disabled="sedangHapusPresensi"
+                    @click="mintaHapusPresensi(item)"
+                  >
+                    <Trash2 :size="13" /> Hapus
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Salinan tabel khusus PNG: lebar dan ukuran huruf tetap, tidak ikut ukuran layar -->
+        <div v-if="siswaTerpilih" ref="eksporRef" class="ekspor-absen" aria-hidden="true">
+          <div class="ekspor-atas">
+            <img :src="logoBimbel" alt="" class="ekspor-logo" />
+            <h3 class="ekspor-judul">ABSEN KEHADIRAN</h3>
+            <span class="ekspor-spacer"></span>
+          </div>
+          <div class="ekspor-data">
+            <span class="ekspor-label">Nama</span>
+            <span class="ekspor-isi">: {{ siswaTerpilih.namaSiswa }}</span>
+            <span class="ekspor-label">Kelas</span>
+            <span class="ekspor-isi">: {{ siswaTerpilih.kelas }}</span>
+            <span class="ekspor-label">Wali Murid</span>
+            <span class="ekspor-isi">: {{ siswaTerpilih.namaWalimurid }}</span>
+          </div>
+          <table class="ekspor-table">
+            <thead>
+              <tr>
+                <th class="e-no">No</th>
+                <th class="e-tgl">Hari, Tanggal</th>
+                <th>Materi</th>
+                <th class="e-hadir">Kehadiran</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(item, index) in riwayat" :key="index">
+                <td class="e-no">{{ index + 1 }}</td>
+                <td class="e-tgl">{{ item.hariTanggalDisplay }}</td>
+                <td class="e-materi">{{ item.materi }}</td>
+                <td class="e-hadir">
+                  <Check v-if="item.kehadiran" :size="20" :stroke-width="3" color="#16a34a" />
                 </td>
               </tr>
             </tbody>
@@ -242,6 +290,27 @@
         </div>
       </div>
     </div>
+
+    <!-- ===== MODAL HAPUS PRESENSI ===== -->
+    <div v-if="presensiAkanDihapus" class="modal-overlay" @click.self="presensiAkanDihapus = null">
+      <div class="modal-box">
+        <p class="modal-title">Hapus presensi ini?</p>
+        <p class="modal-sub">
+          Presensi <strong>{{ presensiAkanDihapus.hariTanggalDisplay }}</strong>
+          <template v-if="siswaTerpilih"> untuk {{ siswaTerpilih.namaSiswa }}</template>
+          akan dihapus beserta fotonya. Foto yang sudah terhapus tidak bisa dikembalikan, tetapi presensi baru bisa
+          dibuat lagi.
+        </p>
+        <div class="modal-btn-row">
+          <button class="modal-btn btn-belum" :disabled="sedangHapusPresensi" @click="presensiAkanDihapus = null">
+            Batal
+          </button>
+          <button class="modal-btn btn-hapus-ya" :disabled="sedangHapusPresensi" @click="hapusPresensi">
+            Hapus
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -251,7 +320,7 @@ import { useRoute } from 'vue-router'
 import { usePresensiStore } from '@/stores/presensi'
 import UploadFoto from '@/components/UploadFoto.vue'
 import { ApiError } from '@/api/http'
-import { Check, Download } from 'lucide-vue-next'
+import { Check, Download, Trash2 } from 'lucide-vue-next'
 import logoBimbel from '../../../assets/logobimbel.png'
 
 defineOptions({ name: 'TentorPresensi' })
@@ -471,6 +540,29 @@ const submitPresensi = async () => {
   }
 }
 
+// ===== HAPUS PRESENSI (per baris, lewat jendela konfirmasi) =====
+const presensiAkanDihapus = ref(null)
+const sedangHapusPresensi = ref(false)
+
+const mintaHapusPresensi = (item) => {
+  presensiAkanDihapus.value = item
+}
+
+const hapusPresensi = async () => {
+  const item = presensiAkanDihapus.value
+  if (!item || sedangHapusPresensi.value) return
+  sedangHapusPresensi.value = true
+  try {
+    await presensiStore.hapusPresensi(item.id)
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return // sesi habis, sudah dialihkan ke login
+    alert(pesanGalat(err, 'Gagal menghapus presensi. Coba lagi.'))
+  } finally {
+    sedangHapusPresensi.value = false
+    presensiAkanDihapus.value = null
+  }
+}
+
 // ===== RIWAYAT PRESENSI TENTOR INI =====
 // Urut dari tanggal kecil ke besar; tanggal sama diurutkan menurut waktu pengisian
 const riwayat = computed(() =>
@@ -491,25 +583,43 @@ onMounted(async () => {
 })
 
 // ===== DOWNLOAD TABEL SEBAGAI PNG =====
+// Yang dicetak adalah salinan tabel khusus PNG (.ekspor-absen): lebar dan ukuran huruf tetap,
+// jadi hasilnya sama di mobile, tablet, desktop, dan large desktop (tidak ikut lebar layar).
 const tableRef = ref(null)
+const eksporRef = ref(null)
 const downloadPNG = async () => {
-  if (riwayat.value.length === 0 || !siswaTerpilih.value) return
+  if (riwayat.value.length === 0 || !siswaTerpilih.value || !eksporRef.value) return
 
   try {
     // html2canvas-pro dimuat saat dibutuhkan saja (dynamic import),
     // supaya tidak menambah beban awal saat halaman pertama dibuka.
     const { default: html2canvas } = await import('html2canvas-pro')
 
-    // Tunggu logo selesai dimuat supaya tidak kosong di gambar
-    const logo = tableRef.value.querySelector('.kop-logo')
+    // Tunggu logo dan font selesai dimuat supaya tidak kosong atau berganti huruf di gambar
+    const logo = eksporRef.value.querySelector('.ekspor-logo')
     if (logo && !logo.complete) {
       await new Promise((selesai) => {
         logo.onload = selesai
         logo.onerror = selesai
       })
     }
+    if (document.fonts?.ready) await document.fonts.ready
 
-    const canvas = await html2canvas(tableRef.value, { backgroundColor: '#ffffff', scale: 2 })
+    const canvas = await html2canvas(eksporRef.value, {
+      backgroundColor: '#ffffff',
+      scale: 2,
+      scrollX: 0,
+      scrollY: 0,
+      windowWidth: 1280,
+      // Di salinan yang dipotret, geser ke pojok kiri atas (aslinya disembunyikan di luar layar)
+      onclone: (doc) => {
+        const el = doc.querySelector('.ekspor-absen')
+        if (el) {
+          el.style.left = '0'
+          el.style.top = '0'
+        }
+      },
+    })
     const link = document.createElement('a')
     link.download = `absen-${siswaTerpilih.value.namaSiswa.toLowerCase().replace(/\s+/g, '-')}.png`
     link.href = canvas.toDataURL('image/png')
@@ -777,7 +887,7 @@ const downloadPNG = async () => {
 .riwayat-table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 500px;
+  min-width: 580px;
 }
 .riwayat-table th {
   background: #2e87f6;
@@ -901,6 +1011,37 @@ const downloadPNG = async () => {
   opacity: 0.4;
   cursor: not-allowed;
 }
+.col-aksi {
+  width: 84px;
+  text-align: center;
+}
+.baris-hapus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 8px;
+  border: 1.5px solid #f3c4b6;
+  background: #fff;
+  color: #f35c2b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.baris-hapus:hover:not(:disabled) {
+  background: #f35c2b;
+  color: #fff;
+}
+.baris-hapus:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.btn-hapus-ya {
+  background: #f35c2b;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(243, 92, 43, 0.3);
+}
 .presensi-untuk {
   margin: 0;
   padding: 0.55rem 0.75rem;
@@ -934,7 +1075,7 @@ const downloadPNG = async () => {
 .kop-absen {
   padding: 0.75rem 0.75rem 0.5rem;
   background: #fff;
-  min-width: 500px; /* sama dengan lebar minimal tabel, supaya judul di tengah tabel */
+  min-width: 580px; /* sama dengan lebar minimal tabel, supaya judul di tengah tabel */
 }
 .kop-atas {
   display: grid;
@@ -976,6 +1117,102 @@ const downloadPNG = async () => {
   font-weight: 600;
 }
 .kop-isi {
+  overflow-wrap: anywhere;
+}
+
+/* ===== SALINAN TABEL UNTUK PNG =====
+   Ukuran tetap dalam px: sengaja tidak memakai rem atau breakpoint, supaya PNG sama di semua layar. */
+.ekspor-absen {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 800px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  color: #1f2937;
+  pointer-events: none;
+}
+.ekspor-atas {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 8px 12px 0;
+}
+.ekspor-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  justify-self: start;
+}
+.ekspor-spacer {
+  width: 56px;
+}
+.ekspor-judul {
+  margin: 0;
+  padding-left: 0.08em;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #1f2937;
+}
+.ekspor-data {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 10px;
+  row-gap: 6px;
+  padding: 16px 12px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.ekspor-label {
+  font-weight: 600;
+}
+.ekspor-isi {
+  overflow-wrap: anywhere;
+}
+.ekspor-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.ekspor-table th {
+  background: #2e87f6;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 10px 12px;
+  text-align: left;
+}
+.ekspor-table td {
+  border-bottom: 1px solid #f0f0f0;
+  color: #374151;
+  font-size: 15px;
+  line-height: 1.45;
+  padding: 12px;
+  vertical-align: top;
+}
+.ekspor-table .e-no {
+  width: 52px;
+  text-align: center;
+  font-weight: 700;
+}
+.ekspor-table td.e-no {
+  color: #2e87f6;
+}
+.ekspor-table .e-tgl {
+  width: 200px;
+}
+.ekspor-table .e-hadir {
+  width: 120px;
+  text-align: center;
+}
+.ekspor-table .e-materi {
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
