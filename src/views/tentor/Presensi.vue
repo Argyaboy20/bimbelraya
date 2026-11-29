@@ -611,13 +611,26 @@ const downloadPNG = async () => {
       scrollX: 0,
       scrollY: 0,
       windowWidth: 1280,
-      // Di salinan yang dipotret, geser ke pojok kiri atas (aslinya disembunyikan di luar layar)
+      // Salinan yang dipotret tidak boleh bergantung pada stylesheet (kadang belum termuat di salinan,
+      // terutama di HP): semua gaya yang sudah dihitung browser disalin langsung ke tiap elemen salinan.
       onclone: (doc) => {
-        const el = doc.querySelector('.ekspor-absen')
-        if (el) {
-          el.style.left = '0'
-          el.style.top = '0'
-        }
+        const salin = doc.querySelector('.ekspor-absen')
+        const asli = eksporRef.value
+        if (!salin || !asli) return
+        const asliSemua = [asli, ...asli.querySelectorAll('*')]
+        const salinSemua = [salin, ...salin.querySelectorAll('*')]
+        asliSemua.forEach((el, i) => {
+          const target = salinSemua[i]
+          if (!target) return
+          const gaya = window.getComputedStyle(el)
+          for (let j = 0; j < gaya.length; j++) {
+            const nama = gaya[j]
+            target.style.setProperty(nama, gaya.getPropertyValue(nama))
+          }
+        })
+        // Aslinya disembunyikan di luar layar; di salinan, geser ke pojok kiri atas
+        salin.style.left = '0'
+        salin.style.top = '0'
       },
     })
     const link = document.createElement('a')
