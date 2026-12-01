@@ -1,5 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { defineComponent, h } from 'vue'
+import { usePemeliharaanStore } from '@/stores/pemeliharaan'
+import PemeliharaanPage from '@/views/Pemeliharaan.vue'
 
 // Publik
 import LandingPage from '@/views/LandingPage.vue'
@@ -28,6 +31,23 @@ import PerpanjangKontrak from '@/views/tentor/PerpanjangKontrak.vue'
 import TentorReward from '@/views/tentor/RewardTentor.vue'
 import TentorBerkas from '@/views/tentor/Berkas.vue'
 
+// Pembungkus: kalau halaman sedang dipelihara (saklar ON di dashboard admin), tampilkan halaman pemeliharaan.
+// Kalau tidak, tampilkan halaman aslinya. Dibuat sekali di sini, bukan di dalam routes.
+const denganPemeliharaan = (kunci, nama, Komponen) =>
+  defineComponent({
+    name: `Pemeliharaan_${kunci}`,
+    setup() {
+      const store = usePemeliharaanStore()
+      return () => (store.status[kunci] ? h(PemeliharaanPage, { nama }) : h(Komponen))
+    },
+  })
+
+const LowonganDipelihara = denganPemeliharaan('lowongan', 'Lowongan Tentor', LowonganTentor)
+const PresensiDipelihara = denganPemeliharaan('presensi', 'Presensi', TentorPresensi)
+const KontrakDipelihara = denganPemeliharaan('kontrak', 'Perpanjang Kontrak', PerpanjangKontrak)
+const RewardDipelihara = denganPemeliharaan('reward', 'Reward Bulanan Tentor', TentorReward)
+const BerkasDipelihara = denganPemeliharaan('berkas', 'Berkas', TentorBerkas)
+
 const routes = [
   // ===== PUBLIK =====
   {
@@ -53,8 +73,8 @@ const routes = [
   },
   {
     path: '/lowongan',
-    component: LowonganTentor,
-    meta: { title: 'Bimbel Raya - Lowongan Tentor' },
+    component: LowonganDipelihara,
+    meta: { title: 'Bimbel Raya - Lowongan Tentor', pemeliharaan: 'lowongan' },
   },
   {
     path: '/privasi',
@@ -140,23 +160,23 @@ const routes = [
       },
       {
         path: 'presensi/:id',
-        component: TentorPresensi,
-        meta: { requiresAuth: true, role: 'tentor', title: 'Bimbel Raya - Presensi Tentor' },
+        component: PresensiDipelihara,
+        meta: { requiresAuth: true, role: 'tentor', title: 'Bimbel Raya - Presensi Tentor', pemeliharaan: 'presensi' },
       },
       {
         path: 'kontrak/:id',
-        component: PerpanjangKontrak,
-        meta: { requiresAuth: true, role: 'tentor', title: 'Bimbel Raya - Perpanjang Kontrak' },
+        component: KontrakDipelihara,
+        meta: { requiresAuth: true, role: 'tentor', title: 'Bimbel Raya - Perpanjang Kontrak', pemeliharaan: 'kontrak' },
       },
       {
         path: 'rewardtentor/:id',
-        component: TentorReward,
-        meta: { requiresAuth: true, role: 'tentor', title: 'Bimbel Raya - Reward Bulanan Tentor' },
+        component: RewardDipelihara,
+        meta: { requiresAuth: true, role: 'tentor', title: 'Bimbel Raya - Reward Bulanan Tentor', pemeliharaan: 'reward' },
       },
       {
         path: 'berkas/:id',
-        component: TentorBerkas,
-        meta: { requiresAuth: true, role: 'tentor', title: 'Bimbel Raya - Berkas Tentor' },
+        component: BerkasDipelihara,
+        meta: { requiresAuth: true, role: 'tentor', title: 'Bimbel Raya - Berkas Tentor', pemeliharaan: 'berkas' },
       },
     ],
   },
@@ -174,7 +194,7 @@ const router = createRouter({
 })
 
 // ===== PROTEKSI ROUTING + JUDUL TAB DINAMIS =====
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   document.title = to.meta.title || 'Bimbel Raya'
 
   const auth = useAuthStore()
@@ -183,6 +203,12 @@ router.beforeEach((to) => {
   // supaya refresh halaman tidak paksa logout / tembus proteksi
   if (!auth.isLoggedIn) {
     auth.restoreSession()
+  }
+
+  // Halaman yang bisa dipelihara: ambil status terbaru dari server sebelum halaman dibuka.
+  // Dibatasi 4 detik supaya server yang lambat bangun tidak menahan navigasi; gagal = halaman tampil normal.
+  if (to.meta.pemeliharaan) {
+    await Promise.race([usePemeliharaanStore().muat(), new Promise((selesai) => setTimeout(selesai, 4000))])
   }
 
   if (!to.meta.requiresAuth) return true

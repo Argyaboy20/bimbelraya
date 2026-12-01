@@ -179,6 +179,21 @@
           </button>
         </div>
 
+        <div class="bulan-nav">
+          <button type="button" class="btn-bulan" :disabled="!siswaTerpilih" @click="bulanSebelumnya">
+            <ChevronLeft :size="16" /> Sebelumnya
+          </button>
+          <span class="bulan-label">{{ namaBulan(bulanTerpilih) }}</span>
+          <button
+            type="button"
+            class="btn-bulan"
+            :disabled="!siswaTerpilih || !bisaBerikutnya"
+            @click="bulanBerikutnya"
+          >
+            Berikutnya <ChevronRight :size="16" />
+          </button>
+        </div>
+
         <div class="table-wrapper" ref="tableRef">
           <div v-if="siswaTerpilih" class="kop-absen">
             <div class="kop-atas">
@@ -208,7 +223,7 @@
             <tbody>
               <tr v-if="riwayat.length === 0">
                 <td colspan="5" class="empty-row">
-                  {{ siswaTerpilih ? 'Belum ada presensi yang dilakukan' : 'Pilih siswa untuk melihat riwayat presensi' }}
+                {{ siswaTerpilih ? `Belum ada presensi di ${namaBulan(bulanTerpilih)}` : 'Pilih siswa untuk melihat riwayat presensi' }}
                 </td>
               </tr>
               <tr v-for="(item, index) in riwayat" :key="index">
@@ -320,7 +335,7 @@ import { useRoute } from 'vue-router'
 import { usePresensiStore } from '@/stores/presensi'
 import UploadFoto from '@/components/UploadFoto.vue'
 import { ApiError } from '@/api/http'
-import { Check, Download, Trash2 } from 'lucide-vue-next'
+import { Check, ChevronLeft, ChevronRight, Download, Trash2 } from 'lucide-vue-next'
 import logoBimbel from '../../../assets/logobimbel.png'
 
 defineOptions({ name: 'TentorPresensi' })
@@ -340,6 +355,18 @@ const akhirBulan = (key) => {
   const [tahun, bulan] = key.split('-').map(Number)
   return new Date(Date.UTC(tahun, bulan, 0)).toISOString().slice(0, 10)
 }
+// Bulan dalam bentuk YYYY-MM (zona Jakarta)
+const bulanIni = () => hariIniKey().slice(0, 7)
+const geserBulan = (kunci, n) => {
+  const [tahun, bulan] = kunci.split('-').map(Number)
+  return new Date(Date.UTC(tahun, bulan - 1 + n, 1)).toISOString().slice(0, 7)
+}
+const namaBulan = (kunci) =>
+  new Date(kunci + '-01T00:00:00Z').toLocaleDateString('id-ID', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
 
 const formatHariTanggal = (dateKeyStr) => {
   if (!dateKeyStr) return ''
@@ -373,6 +400,8 @@ const formattedTanggal = computed(() => formatHariTanggal(form.tanggal))
 // ===== LES SISWA =====
 const daftarSiswa = computed(() => presensiStore.daftarSiswa)
 const lesIdTerpilih = ref(null)
+const bulanTerpilih = ref(bulanIni()) // bulan yang tampil di Riwayat Presensi
+const bisaBerikutnya = computed(() => bulanTerpilih.value < bulanIni())
 const siswaTerpilih = computed(() => daftarSiswa.value.find((s) => s.id === lesIdTerpilih.value) || null)
 
 const siswaForm = reactive({ namaSiswa: '', kelas: '', namaWalimurid: '' })
@@ -435,14 +464,31 @@ const tambahSiswa = async () => {
 const pilihSiswa = async (id) => {
   if (lesIdTerpilih.value === id) return
   lesIdTerpilih.value = id
+  bulanTerpilih.value = bulanIni() // siswa baru dipilih = mulai dari bulan berjalan
   kosongkanFormPresensi() // ganti siswa = form dan foto dikosongkan
   presensiStore.riwayatSaya = []
   try {
-    await presensiStore.fetchSaya(id)
+    await presensiStore.fetchSaya(id, bulanTerpilih.value)
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return
     alert(pesanGalat(err, 'Gagal memuat riwayat presensi.'))
   }
+}
+
+const gantiBulan = async (bulan) => {
+  if (!lesIdTerpilih.value || bulan === bulanTerpilih.value) return
+  bulanTerpilih.value = bulan
+  presensiStore.riwayatSaya = []
+  try {
+    await presensiStore.fetchSaya(lesIdTerpilih.value, bulan)
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return // sesi habis, sudah dialihkan ke login
+    alert(pesanGalat(err, 'Gagal memuat riwayat presensi.'))
+  }
+}
+const bulanSebelumnya = () => gantiBulan(geserBulan(bulanTerpilih.value, -1))
+const bulanBerikutnya = () => {
+  if (bisaBerikutnya.value) gantiBulan(geserBulan(bulanTerpilih.value, 1))
 }
 
 const hapusSiswa = async (s) => {
@@ -564,12 +610,12 @@ const hapusPresensi = async () => {
 }
 
 // ===== RIWAYAT PRESENSI TENTOR INI =====
-// Urut dari tanggal kecil ke besar; tanggal sama diurutkan menurut waktu pengisian
+// Hanya presensi di bulan yang tampil, urut dari tanggal kecil ke besar; tanggal sama menurut waktu pengisian
 const riwayat = computed(() =>
   siswaTerpilih.value
-    ? [...presensiStore.riwayatSaya].sort((a, b) =>
-        a.tanggalKey < b.tanggalKey ? -1 : a.tanggalKey > b.tanggalKey ? 1 : a.id - b.id,
-      )
+    ? presensiStore.riwayatSaya
+        .filter((p) => p.tanggalKey.slice(0, 7) === bulanTerpilih.value)
+        .sort((a, b) => (a.tanggalKey < b.tanggalKey ? -1 : a.tanggalKey > b.tanggalKey ? 1 : a.id - b.id))
     : [],
 )
 
@@ -634,7 +680,7 @@ const downloadPNG = async () => {
       },
     })
     const link = document.createElement('a')
-    link.download = `absen-${siswaTerpilih.value.namaSiswa.toLowerCase().replace(/\s+/g, '-')}.png`
+    link.download = `absen-${siswaTerpilih.value.namaSiswa.toLowerCase().replace(/\s+/g, '-')}-${bulanTerpilih.value}.png`
     link.href = canvas.toDataURL('image/png')
     link.click()
   } catch {
@@ -881,6 +927,49 @@ const downloadPNG = async () => {
   color: #fff;
 }
 .btn-download:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  border-color: #9ca3af;
+  color: #9ca3af;
+}
+/* Navigasi bulan Riwayat Presensi. Mobile: nama bulan di baris atas, dua tombol di bawahnya. */
+.bulan-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.bulan-label {
+  grid-column: 1 / -1;
+  order: -1;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #1f2937;
+}
+.btn-bulan {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  border: 1.5px solid #2e87f6;
+  background: #fff;
+  color: #2e87f6;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    opacity 0.2s;
+}
+.btn-bulan:hover:not(:disabled) {
+  background: #2e87f6;
+  color: #fff;
+}
+.btn-bulan:disabled {
   opacity: 0.4;
   cursor: not-allowed;
   border-color: #9ca3af;
@@ -1326,6 +1415,25 @@ const downloadPNG = async () => {
     font-size: 0.95rem;
     padding: 0.9rem;
   }
+  /* Tablet: satu baris, di tengah */
+  .bulan-nav {
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .bulan-label {
+    grid-column: auto;
+    order: 0;
+    font-size: 0.95rem;
+  }
+  .btn-bulan:first-child {
+    justify-self: start;
+  }
+  .btn-bulan:last-child {
+    justify-self: end;
+  }
   .riwayat-table th,
   .riwayat-table td {
     font-size: 0.8rem;
@@ -1341,6 +1449,13 @@ const downloadPNG = async () => {
   .header-title {
     font-size: 1.35rem;
   }
+  .bulan-nav {
+    max-width: 560px;
+  }
+  .btn-bulan {
+    font-size: 0.82rem;
+    padding: 0.5rem 1rem;
+  }
   .presensi-form {
     padding: 1.75rem 2rem;
   }
@@ -1353,6 +1468,9 @@ const downloadPNG = async () => {
   }
   .presensi-form {
     padding: 2rem 2.25rem;
+  }
+  .bulan-nav {
+    max-width: 640px;
   }
 }
 </style>

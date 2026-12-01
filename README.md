@@ -4,7 +4,7 @@ Aplikasi web **Bimbel Raya**, layanan bimbingan belajar privat dengan home visit
 Repositori ini berisi sisi tampilan (frontend): halaman publik, portal tentor, dan portal admin.
 Sisi server ada di repositori terpisah: **bimbelraya-backend**.
 
-**Versi saat ini: 7.8** — lihat [Riwayat versi](#riwayat-versi) dan [CHANGELOG.md](Changelog.md).
+**Versi saat ini: 8.0** — lihat [Riwayat versi](#riwayat-versi) dan [CHANGELOG.md](Changelog.md).
 
 ## Fitur
 
@@ -19,7 +19,7 @@ Sisi server ada di repositori terpisah: **bimbelraya-backend**.
 - Biodata dan perpanjangan kontrak (disertai persetujuan surat kontrak)
 - **Les Siswa**: tentor mengelola daftar siswa yang diajar
 - **Presensi per siswa** dengan foto kehadiran dari kamera atau galeri, dan validasi foto (minimal 2 wajah) langsung di browser
-- Riwayat presensi per siswa dan unduhan **Absen Kehadiran** dalam bentuk gambar PNG
+- Riwayat presensi per siswa yang tampil per bulan (dengan tombol Sebelumnya dan Berikutnya) dan unduhan **Absen Kehadiran** bulan yang tampil dalam bentuk gambar PNG
 - **Berkas**: membuka pratinjau dan mengunduh file (modul, soal, dan lainnya) yang disiapkan admin
 - **Asisten AI tentor**: bubble chat di dashboard untuk bertanya soal SOP, presensi, dan kontrak, dengan jatah 10 pertanyaan per hari
 
@@ -28,6 +28,7 @@ Sisi server ada di repositori terpisah: **bimbelraya-backend**.
 - Pengelolaan data tentor, data walimurid, dan data lowongan
 - **Laporan presensi**: harian (diperbarui otomatis untuk hari ini) dan rekap bulanan per siswa
 - **Berkas**: mengunggah dan mengelola file dalam folder bertingkat untuk dibagikan ke tentor
+- **Pemeliharaan**: saklar ON/OFF untuk mengalihkan halaman tentor tertentu (Presensi, Perpanjang Kontrak, Berkas, Lowongan Tentor, Reward) ke tampilan "Sedang Perbaikan Sistem"
 - Nama file dan bagian lain di baris file dapat diklik untuk membuka pratinjau di tab baru
 
 ## Teknologi
@@ -157,6 +158,7 @@ dan versi **MINOR** (`2.1`, `2.2`, ...) untuk perubahan yang lebih kecil. Aturan
 | **7.6** | 2026-11-25 | Rilis bersama backend 7.6: asisten AI khusus tentor di dashboard (bubble chat di kanan bawah dengan animasi awan, berbasis SOP, jatah 10 pertanyaan per hari) |
 | **7.7** | 2026-11-26 | Rilis frontend saja (backend tetap 7.6): awan sapaan asisten AI tentor hanya tampil sekali per sesi, tombolnya timbul dari kecil dan mengecil saat pindah halaman, serta poin Asisten AI di halaman Tentang Sistem |
 | **7.8** | 2026-11-29 | Rilis bersama backend 7.8: tombol Hapus per baris di Riwayat Presensi tentor (presensi dan fotonya terhapus, dengan konfirmasi), serta unduhan PNG Absen Kehadiran yang selalu utuh dan seragam di semua ukuran layar |
+| **8.0** | 2026-12-01 | Rilis bersama backend 8.0: Riwayat Presensi per bulan dengan tombol Sebelumnya dan Berikutnya, kamera presensi yang tidak menyala otomatis (tombol Aktifkan Kamera) dan lebih hemat memori, serta Pemeliharaan halaman yang diatur admin lewat saklar ON/OFF |
 
 ## Kontribusi
 

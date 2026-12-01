@@ -13,6 +13,33 @@
         :lowongan-aktif="stats.lowonganAktif"
       />
 
+      <!-- ===== SECTION: PEMELIHARAAN ===== -->
+      <section class="dashboard-section">
+        <h2 class="section-title">Pemeliharaan</h2>
+        <p class="section-desc">
+          Alihkan halaman tentor ke tampilan pemeliharaan saat sedang diperbaiki. Saklar ON menampilkan halaman
+          pemeliharaan, OFF mengembalikan halaman seperti biasa.
+        </p>
+        <ul class="pemeliharaan-list">
+          <li v-for="h in HALAMAN_PEMELIHARAAN" :key="h.kunci" class="pemeliharaan-item">
+            <span class="pemeliharaan-nama">{{ h.nama }}</span>
+            <button
+              type="button"
+              class="switch"
+              :class="{ on: pemeliharaanStore.status[h.kunci] }"
+              role="switch"
+              :aria-checked="pemeliharaanStore.status[h.kunci]"
+              :aria-label="`Pemeliharaan ${h.nama}`"
+              :disabled="sedangUbah !== null"
+              @click="ubahPemeliharaan(h.kunci)"
+            >
+              <span class="switch-teks">{{ pemeliharaanStore.status[h.kunci] ? 'ON' : 'OFF' }}</span>
+              <span class="switch-knob"></span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
       <!-- ===== SECTION: BUAT KODE TENTOR ===== -->
       <section class="dashboard-section">
         <h2 class="section-title">Buat Kode Tentor</h2>
@@ -198,6 +225,7 @@ import {
 } from 'lucide-vue-next'
 import { useTentorStore } from '@/stores/tentor'
 import { api, ApiError } from '@/api/http'
+import { usePemeliharaanStore, HALAMAN_PEMELIHARAAN } from '@/stores/pemeliharaan'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -237,6 +265,7 @@ onBeforeUnmount(() => clearInterval(timerLowongan))
 
 onMounted(async () => {
   timerLowongan = setInterval(perbaruiLowongan, POLLING_MS)
+  pemeliharaanStore.muat() // terpisah dari statistik: kalau gagal, dashboard tetap tampil
   try {
     const [hasil] = await Promise.all([api('/api/admin/statistik'), tentorStore.fetchKodeHistory()])
     stats.value = hasil
@@ -260,6 +289,23 @@ onBeforeUnmount(() => {
 const menyimpanKode = ref(false)
 
 const pesanError = (err, cadangan) => (err instanceof ApiError ? err.message : cadangan)
+
+// ===== PEMELIHARAAN HALAMAN TENTOR =====
+const pemeliharaanStore = usePemeliharaanStore()
+const sedangUbah = ref(null) // kunci halaman yang sedang disimpan
+
+const ubahPemeliharaan = async (kunci) => {
+  if (sedangUbah.value) return
+  sedangUbah.value = kunci
+  try {
+    await pemeliharaanStore.ubah(kunci, !pemeliharaanStore.status[kunci])
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return // sesi habis, sudah dialihkan ke login
+    alert(pesanError(err, 'Gagal mengubah status pemeliharaan. Coba lagi.'))
+  } finally {
+    sedangUbah.value = null
+  }
+}
 
 // Generate: server memilih kode acak yang belum ada (belum disimpan)
 const generateKode = async () => {
@@ -343,6 +389,85 @@ const setujuKode = async () => {
   color: #6b7280;
   margin-bottom: 0.85rem;
   line-height: 1.5;
+}
+/* ===== PEMELIHARAAN: daftar halaman dengan saklar ON/OFF =====
+   Tinggi daftar dibatasi tepat 3 item; item ke-4 dan seterusnya digulir di dalam kotak daftar sendiri. */
+.pemeliharaan-list {
+  --tinggi-item: 3.4rem;
+  --jarak-item: 0.45rem;
+  list-style: none;
+  margin: 0;
+  padding: 0.1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--jarak-item);
+  max-height: calc(var(--tinggi-item) * 3 + var(--jarak-item) * 2 + 0.2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pemeliharaan-item {
+  flex: 0 0 var(--tinggi-item);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.9rem;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.pemeliharaan-nama {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #1f2937;
+}
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 4rem;
+  height: 1.9rem;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: #d1d5db;
+  cursor: pointer;
+  transition: background 0.25s;
+}
+.switch.on {
+  background: #f35c2b;
+}
+.switch:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.switch-teks {
+  position: absolute;
+  top: 50%;
+  right: 0.6rem;
+  transform: translateY(-50%);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #6b7280;
+}
+.switch.on .switch-teks {
+  right: auto;
+  left: 0.6rem;
+  color: #fff;
+}
+.switch-knob {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: transform 0.25s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+.switch.on .switch-knob {
+  transform: translateX(2.1rem);
 }
 
 /* ===== TOMBOL/CARD NAVIGASI ===== */
@@ -745,7 +870,12 @@ const setujuKode = async () => {
     font-size: 0.82rem;
     margin-bottom: 0.9rem;
   }
-
+  .pemeliharaan-list {
+    --tinggi-item: 3.75rem;
+  }
+  .pemeliharaan-nama {
+    font-size: 0.92rem;
+  }
   .section-card {
     gap: 0.8rem;
     padding: 1.1rem 1.25rem;

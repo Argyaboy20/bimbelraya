@@ -10,23 +10,34 @@
 
       <!-- ===== STATE: KAMERA LIVE ===== -->
       <template v-else>
-        <video ref="videoEl" class="video-live" autoplay playsinline muted></video>
-
-        <!-- Overlay status deteksi wajah -->
-        <div class="face-status" :class="faceStatusClass">
-          <span v-if="!cameraReady"><Camera size="1.15em" class="ikon-inline" /> Meminta akses kamera...</span>
-          <span v-else-if="loadingModel"><ScanFace size="1.15em" class="ikon-inline" /> Memuat deteksi wajah...</span>
-          <span v-else-if="!detectionAvailable">
-            <TriangleAlert size="1.15em" class="ikon-inline" /> Deteksi wajah tidak tersedia, foto tetap bisa diambil manual
-          </span>
-          <span v-else-if="faceCount < minFaces">
-            <User size="1.15em" class="ikon-inline" /> Terdeteksi {{ faceCount }} wajah — minimal {{ minFaces }} orang diperlukan
-          </span>
-          <span v-else> <CircleCheck size="1.15em" class="ikon-inline" /> Terdeteksi {{ faceCount }} wajah — siap diambil </span>
+        <!-- Kamera belum dinyalakan: tidak ada izin, video, atau deteksi sampai tombol ditekan -->
+        <div v-if="!kameraAktif" class="camera-off">
+          <Camera size="2rem" class="ikon-inline" />
+          <p class="camera-off-teks">Kamera belum aktif</p>
+          <button type="button" class="btn-aktifkan" @click="aktifkanKamera">
+            <Camera size="1.15em" class="ikon-inline" /> Aktifkan Kamera
+          </button>
+          <p v-if="cameraError" class="camera-off-error">
+            <CircleX size="1.15em" class="ikon-inline" /> {{ cameraError }}
+          </p>
         </div>
 
-        <!-- Pesan error kamera (misal akses ditolak) -->
-        <div v-if="cameraError" class="camera-error"><CircleX size="1.15em" class="ikon-inline" /> {{ cameraError }}</div>
+        <template v-else>
+          <video ref="videoEl" class="video-live" autoplay playsinline muted></video>
+
+          <!-- Overlay status deteksi wajah -->
+          <div class="face-status" :class="faceStatusClass">
+            <span v-if="!cameraReady"><Camera size="1.15em" class="ikon-inline" /> Meminta akses kamera...</span>
+            <span v-else-if="loadingModel"><ScanFace size="1.15em" class="ikon-inline" /> Memuat deteksi wajah...</span>
+            <span v-else-if="!detectionAvailable">
+              <TriangleAlert size="1.15em" class="ikon-inline" /> Deteksi wajah tidak tersedia, foto tetap bisa diambil manual
+            </span>
+            <span v-else-if="faceCount < minFaces">
+              <User size="1.15em" class="ikon-inline" /> Terdeteksi {{ faceCount }} wajah — minimal {{ minFaces }} orang diperlukan
+            </span>
+            <span v-else> <CircleCheck size="1.15em" class="ikon-inline" /> Terdeteksi {{ faceCount }} wajah — siap diambil </span>
+          </div>
+        </template>
       </template>
 
       <canvas ref="canvasEl" class="hidden-canvas"></canvas>
@@ -59,7 +70,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onUnmounted } from 'vue'
 import { Camera, ScanFace, TriangleAlert, User, CircleCheck, CircleX, RefreshCw, Images } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -79,10 +90,11 @@ const canvasEl = ref(null)
 let mediaStream = null
 
 const cameraReady = ref(false)
+const kameraAktif = ref(false) // kamera hanya menyala setelah tombol Aktifkan Kamera ditekan
 const cameraError = ref('')
 
 // ===== FACE DETECTION STATE =====
-const loadingModel = ref(true)
+const loadingModel = ref(false) // menjadi true hanya selama model dimuat (setelah kamera dinyalakan atau foto galeri dipilih)
 const detectionAvailable = ref(false)
 const faceCount = ref(0)
 let detectInterval = null
@@ -92,6 +104,7 @@ let faceapi = null
 // Tahap 1: gambar apa adanya. Tahap 2 (hanya bila wajah masih kurang): salinan yang dicerahkan dan
 // dikontraskan otomatis, dengan ambang lebih longgar. Cocok untuk foto redup atau membelakangi cahaya.
 let pantauAktif = false
+let kanvasCerah = null // satu kanvas dipakai ulang (bukan dibuat baru tiap putaran) lalu dibuang saat kamera mati
 
 // Salinan gambar dengan kecerahan dan kontras diperbaiki (dibuat baru tiap panggilan)
 const perbaikiCahaya = (sumber) => {
@@ -100,7 +113,8 @@ const perbaikiCahaya = (sumber) => {
   const skala = Math.min(1, 640 / asliW)
   const w = Math.max(1, Math.round(asliW * skala))
   const h = Math.max(1, Math.round(asliH * skala))
-  const kanvas = document.createElement('canvas')
+  if (!kanvasCerah) kanvasCerah = document.createElement('canvas')
+  const kanvas = kanvasCerah
   kanvas.width = w
   kanvas.height = h
   const ctx = kanvas.getContext('2d', { willReadFrequently: true })
@@ -180,14 +194,14 @@ const mulaiPantau = () => {
   const putaran = async () => {
     if (!pantauAktif) return
     const video = videoEl.value
-    if (video && !props.modelValue && video.readyState >= 2 && video.videoWidth > 0) {
+    if (video && !props.modelValue && !document.hidden && video.readyState >= 2 && video.videoWidth > 0) {
       try {
         faceCount.value = await hitungWajah(video)
       } catch {
         // satu putaran gagal: abaikan, coba lagi di putaran berikutnya
       }
     }
-    if (pantauAktif) detectInterval = setTimeout(putaran, 500)
+    if (pantauAktif) detectInterval = setTimeout(putaran, 700)
   }
   putaran()
 }
@@ -207,10 +221,16 @@ const canCapture = computed(() => {
 })
 
 // ===== BUKA KAMERA =====
+// Resolusi dan frame rate dibatasi: cukup untuk bukti kehadiran dan deteksi wajah, jauh lebih hemat RAM.
 const startCamera = async () => {
   try {
     mediaStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: props.cameraFacing },
+      video: {
+        facingMode: props.cameraFacing,
+        width: { ideal: 640 },
+        height: { ideal: 480 },
+        frameRate: { ideal: 15, max: 24 },
+      },
     })
     if (videoEl.value) {
       videoEl.value.srcObject = mediaStream
@@ -227,33 +247,57 @@ const stopCamera = () => {
     mediaStream.getTracks().forEach((track) => track.stop())
     mediaStream = null
   }
+  if (videoEl.value) videoEl.value.srcObject = null
   pantauAktif = false
   if (detectInterval) {
     clearTimeout(detectInterval)
     detectInterval = null
   }
+  if (kanvasCerah) {
+    kanvasCerah.width = 0
+    kanvasCerah.height = 0
+    kanvasCerah = null
+  }
+  kameraAktif.value = false
+  cameraReady.value = false
 }
 
 // ============================================
-// LOAD MODEL DETEKSI WAJAH (face-api.js dari CDN)
-// Best-effort: kalau gagal load (offline / CDN diblokir), fitur
-// capture tetap bisa dipakai secara manual tanpa validasi jumlah wajah.
+// MODEL DETEKSI WAJAH (face-api, dimuat sekali dan hanya saat dibutuhkan:
+// kamera dinyalakan atau foto galeri dipilih)
+// Best-effort: kalau gagal dimuat, foto kamera tetap bisa diambil manual tanpa validasi jumlah wajah.
 // ============================================
-const loadFaceDetection = async () => {
-  try {
-    faceapi = await import('@vladmandic/face-api')
-    await faceapi.nets.tinyFaceDetector.loadFromUri('/models')
-
-    detectionAvailable.value = true
-    loadingModel.value = false
-
-    // Pantau jumlah wajah selama kamera masih live
-    mulaiPantau()
-  } catch {
-    // Model gagal dimuat (offline/CDN bermasalah) → fallback manual
-    detectionAvailable.value = false
-    loadingModel.value = false
+let janjiDeteksi = null
+const pastikanDeteksi = () => {
+  if (!janjiDeteksi) {
+    loadingModel.value = true
+    janjiDeteksi = (async () => {
+      try {
+        faceapi = await import('@vladmandic/face-api')
+        await faceapi.nets.tinyFaceDetector.loadFromUri('/models')
+        detectionAvailable.value = true
+      } catch {
+        detectionAvailable.value = false
+      } finally {
+        loadingModel.value = false
+      }
+    })()
   }
+  return janjiDeteksi
+}
+
+// Tombol Aktifkan Kamera
+const aktifkanKamera = async () => {
+  cameraError.value = ''
+  kameraAktif.value = true
+  await nextTick() // tunggu elemen video dibuat
+  await startCamera()
+  if (!cameraReady.value) {
+    kameraAktif.value = false // gagal: kembali ke tombol Aktifkan Kamera, pesan galat tetap tampil
+    return
+  }
+  await pastikanDeteksi()
+  if (detectionAvailable.value && kameraAktif.value) mulaiPantau()
 }
 
 // ===== AMBIL FOTO (capture frame video ke canvas) =====
@@ -276,11 +320,8 @@ const ambilFoto = () => {
 const ambilUlang = () => {
   emit('update:modelValue', '')
   faceCount.value = 0
-  cameraReady.value = false
-  startCamera()
-  if (detectionAvailable.value) mulaiPantau()
+  aktifkanKamera() // ambil ulang = pengguna jelas ingin kamera, jadi langsung dinyalakan
 }
-
 
 // ===== PILIH FOTO DARI GALERI (wajib lolos deteksi wajah yang sama dengan kamera) =====
 const inputGaleri = ref(null)
@@ -318,10 +359,11 @@ const saatFotoGaleri = async (e) => {
     galeriError.value = 'File harus berupa foto.'
     return
   }
+  memeriksaGaleri.value = true // tombol menampilkan "Memeriksa foto..." selama model dimuat dan foto diperiksa
+  await pastikanDeteksi()
   if (!detectionAvailable.value) {
-    galeriError.value = loadingModel.value
-      ? 'Deteksi wajah belum siap. Tunggu sebentar lalu coba lagi.'
-      : 'Deteksi wajah tidak tersedia, foto dari galeri belum bisa dipakai. Gunakan kamera.'
+    memeriksaGaleri.value = false
+    galeriError.value = 'Deteksi wajah tidak tersedia, foto dari galeri belum bisa dipakai. Gunakan kamera.'
     return
   }
 
@@ -348,13 +390,13 @@ const saatFotoGaleri = async (e) => {
   }
 }
 
-onMounted(async () => {
-  await startCamera()
-  await loadFaceDetection()
-})
-
 onUnmounted(() => {
   stopCamera()
+  try {
+    faceapi?.nets?.tinyFaceDetector?.dispose() // lepaskan model dari memori
+  } catch {
+    // abaikan
+  }
 })
 </script>
 
@@ -408,8 +450,48 @@ onUnmounted(() => {
   transform: scaleX(-1);
 }
 
-.hidden-canvas {
-  display: none;
+/* ===== KAMERA BELUM AKTIF ===== */
+.camera-off {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1rem;
+  text-align: center;
+  background: linear-gradient(160deg, #0f172a, #1e3a5f);
+  color: #cbd5e1;
+}
+.camera-off-teks {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.btn-aktifkan {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.15rem;
+  border-radius: 9999px;
+  border: none;
+  background: #2e87f6;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(46, 135, 246, 0.4);
+  transition: background 0.2s;
+}
+.btn-aktifkan:hover {
+  background: #1f6fd4;
+}
+.camera-off-error {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: #fecaca;
 }
 
 /* ===== OVERLAY STATUS DETEKSI ===== */

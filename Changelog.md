@@ -23,6 +23,18 @@ Kategori yang dipakai pada setiap rilis: **Ditambahkan**, **Diubah**, **Diperbai
 
 ## [Belum dirilis]
 
+## [8.0] — 2026-12-01
+
+Rilis bersama backend `8.0`: Riwayat Presensi per bulan, kamera presensi yang lebih hemat, dan fitur Pemeliharaan halaman.
+
+### Ditambahkan
+- Riwayat Presensi kini tampil per bulan, dimulai dari bulan berjalan. Tombol **Sebelumnya** dan **Berikutnya** di atas tabel untuk berpindah bulan (Berikutnya nonaktif di bulan berjalan), sehingga isi tiap bulan terpisah dan tidak tercampur. Unduhan PNG Absen Kehadiran mencetak bulan yang sedang tampil, dan nama filenya memuat bulannya
+- **Pemeliharaan halaman**: section baru di dashboard admin berisi saklar ON/OFF untuk lima halaman (Presensi, Perpanjang Kontrak, Berkas, Lowongan Tentor, dan Reward Bulanan Tentor). Saat ON, halaman itu menampilkan halaman "Sedang Perbaikan Sistem" dengan animasi roda gigi dan kunci inggris, dan kembali normal saat OFF. Daftar saklar dibatasi tiga baris dan digulir di dalam kotaknya. Animasi dimatikan otomatis bagi pengguna yang memilih gerakan minimal
+
+### Diubah
+- Kamera di halaman Presensi tidak lagi menyala otomatis. Kotak kamera menampilkan "Kamera belum aktif" dengan tombol **Aktifkan Kamera**, dan kamera serta deteksi wajah baru dimuat saat tombol ditekan. Foto dari galeri tetap bisa dipakai tanpa menyalakan kamera, dan Ambil Ulang Foto langsung menyalakan kamera
+- Kamera lebih hemat memori dan baterai: resolusi dan frekuensi gambar dibatasi, deteksi wajah berhenti saat tab disembunyikan, dan semua sumber daya dilepas saat kamera dimatikan atau halaman ditutup
+
 ## [7.8] — 2026-11-29
 
 Rilis bersama backend `7.8`: tombol Hapus pada Riwayat Presensi tentor, dan perbaikan unduhan PNG Absen Kehadiran.

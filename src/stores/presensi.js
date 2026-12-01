@@ -35,11 +35,15 @@ export const usePresensiStore = defineStore('presensi', {
   }),
 
   actions: {  
-        // ===== Presensi.vue (tentor): riwayat milik sendiri dari server =====
-    // lesId diisi = hanya riwayat siswa itu; kosong = semua (200 terbaru)
-    async fetchSaya(lesId) {
+    // ===== Presensi.vue (tentor): riwayat milik sendiri dari server =====
+    // lesId diisi = hanya riwayat siswa itu; bulan (YYYY-MM) diisi = hanya presensi di bulan itu
+    async fetchSaya(lesId, bulan) {
       const urutan = ++urutanFetchSaya
-      const rows = await api(`/api/tentor/presensi${lesId ? `?lesId=${encodeURIComponent(lesId)}` : ''}`)
+      const q = new URLSearchParams()
+      if (lesId) q.set('lesId', lesId)
+      if (bulan) q.set('bulan', bulan)
+      const qs = q.toString()
+      const rows = await api(`/api/tentor/presensi${qs ? `?${qs}` : ''}`)
       if (urutan !== urutanFetchSaya) return // permintaan yang lebih baru sudah berjalan
       this.riwayatSaya = rows.map(dariServer)
     },
