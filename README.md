@@ -4,7 +4,7 @@ Aplikasi web **Bimbel Raya**, layanan bimbingan belajar privat dengan home visit
 Repositori ini berisi sisi tampilan (frontend): halaman publik, portal tentor, dan portal admin.
 Sisi server ada di repositori terpisah: **bimbelraya-backend**.
 
-**Versi saat ini: 8.0** — lihat [Riwayat versi](#riwayat-versi) dan [CHANGELOG.md](Changelog.md).
+**Versi saat ini: 8.1** — lihat [Riwayat versi](#riwayat-versi) dan [CHANGELOG.md](Changelog.md).
 
 ## Fitur
 
@@ -159,6 +159,7 @@ dan versi **MINOR** (`2.1`, `2.2`, ...) untuk perubahan yang lebih kecil. Aturan
 | **7.7** | 2026-11-26 | Rilis frontend saja (backend tetap 7.6): awan sapaan asisten AI tentor hanya tampil sekali per sesi, tombolnya timbul dari kecil dan mengecil saat pindah halaman, serta poin Asisten AI di halaman Tentang Sistem |
 | **7.8** | 2026-11-29 | Rilis bersama backend 7.8: tombol Hapus per baris di Riwayat Presensi tentor (presensi dan fotonya terhapus, dengan konfirmasi), serta unduhan PNG Absen Kehadiran yang selalu utuh dan seragam di semua ukuran layar |
 | **8.0** | 2026-12-01 | Rilis bersama backend 8.0: Riwayat Presensi per bulan dengan tombol Sebelumnya dan Berikutnya, kamera presensi yang tidak menyala otomatis (tombol Aktifkan Kamera) dan lebih hemat memori, serta Pemeliharaan halaman yang diatur admin lewat saklar ON/OFF |
+| **8.1** | 2026-12-05 | Rilis frontend saja (backend tetap 8.0): halaman yang sedang dipelihara hanya dialihkan ke tampilan pemeliharaan di situs asli (produksi); di komputer lokal tetap tampil normal untuk dikerjakan |
 
 ## Kontribusi
 

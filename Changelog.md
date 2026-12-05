@@ -23,6 +23,13 @@ Kategori yang dipakai pada setiap rilis: **Ditambahkan**, **Diubah**, **Diperbai
 
 ## [Belum dirilis]
 
+## [8.1] — 2026-12-05
+
+Rilis frontend: pemeliharaan halaman hanya berlaku di situs asli. Tidak ada perubahan backend (tetap `8.0`).
+
+### Diubah
+- Pengalihan ke halaman "Sedang Perbaikan Sistem" kini hanya berlaku di situs asli (produksi). Saat pengembangan di komputer lokal, halaman Presensi, Perpanjang Kontrak, Berkas, Lowongan Tentor, dan Reward tetap tampil normal walau saklar Pemeliharaan di dashboard admin dinyalakan, sehingga bisa dikerjakan dan diuji selama situs asli sedang dipelihara. Saklar tetap tersimpan di database yang sama
+
 ## [8.0] — 2026-12-01
 
 Rilis bersama backend `8.0`: Riwayat Presensi per bulan, kamera presensi yang lebih hemat, dan fitur Pemeliharaan halaman.

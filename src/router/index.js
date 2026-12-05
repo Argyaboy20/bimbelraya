@@ -31,6 +31,10 @@ import PerpanjangKontrak from '@/views/tentor/PerpanjangKontrak.vue'
 import TentorReward from '@/views/tentor/RewardTentor.vue'
 import TentorBerkas from '@/views/tentor/Berkas.vue'
 
+// Pemeliharaan hanya berlaku di produksi (hasil build). Di npm run dev (local) halaman selalu tampil normal,
+// walau saklarnya ON di database yang dipakai bersama.
+const PEMELIHARAAN_AKTIF = import.meta.env.PROD
+
 // Pembungkus: kalau halaman sedang dipelihara (saklar ON di dashboard admin), tampilkan halaman pemeliharaan.
 // Kalau tidak, tampilkan halaman aslinya. Dibuat sekali di sini, bukan di dalam routes.
 const denganPemeliharaan = (kunci, nama, Komponen) =>
@@ -38,7 +42,7 @@ const denganPemeliharaan = (kunci, nama, Komponen) =>
     name: `Pemeliharaan_${kunci}`,
     setup() {
       const store = usePemeliharaanStore()
-      return () => (store.status[kunci] ? h(PemeliharaanPage, { nama }) : h(Komponen))
+      return () => (PEMELIHARAAN_AKTIF && store.status[kunci] ? h(PemeliharaanPage, { nama }) : h(Komponen))
     },
   })
 
@@ -207,7 +211,7 @@ router.beforeEach(async (to) => {
 
   // Halaman yang bisa dipelihara: ambil status terbaru dari server sebelum halaman dibuka.
   // Dibatasi 4 detik supaya server yang lambat bangun tidak menahan navigasi; gagal = halaman tampil normal.
-  if (to.meta.pemeliharaan) {
+  if (PEMELIHARAAN_AKTIF && to.meta.pemeliharaan) {
     await Promise.race([usePemeliharaanStore().muat(), new Promise((selesai) => setTimeout(selesai, 4000))])
   }
 
